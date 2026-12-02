@@ -48,6 +48,7 @@ class Config:
     spoken_language: str = "es"  # whisper -l for new recordings: es, en or auto
     acta_language: str = "es"  # language of the acta of new recordings: es or en
     tone: bool = True  # a short sound on this Mac when a recording starts and stops
+    claude_timeout: float = 900.0  # seconds before a claude call that never answers is stopped
     settings: Any = None  # settings.Effective: values, origins and problems of the shared file
 
     def glossary_terms(self) -> str:
@@ -114,6 +115,7 @@ def load(env: Mapping[str, str] = os.environ) -> Config:
         teams_pids=_parse_pids(env.get("ACTA_TEAMS_PIDS")),
         source_pids=_parse_pids(env.get("ACTA_FUENTE_PIDS")),
         claude_model=values["modelo_claude"],
+        claude_timeout=float(env.get("ACTA_CLAUDE_TIMEOUT", "900")),
         startup_wait=float(env.get("ACTA_ARRANQUE_S", "1.5")),
         watch_after=float(env.get("ACTA_VIGILAR_S", "30")),
         check_seconds=float(env.get("ACTA_PROBAR_S", "8")),

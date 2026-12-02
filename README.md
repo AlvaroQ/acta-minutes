@@ -8,8 +8,9 @@
 
 `acta` is a meeting-minutes tool for macOS. It records the meetings you join on your Mac (Teams, Google Meet in the browser, Zoom or any
 other app, or just your microphone), transcribes them **locally** with Whisper and has Claude
-draft clean, structured minutes: summary, decisions, an action table with owners and dates, and
-open topics. Every point cites the second it was said: jump to that line of the transcript and
+draft clean, structured minutes: the topics discussed ranked by importance, context and reasons,
+decisions (agreed or proposed), an action table with owners and dates, figures and estimates, what
+worked, working agreements and open topics. Every point cites the second it was said: jump to that line of the transcript and
 play it back.
 
 No bot joins the call. No audio leaves your Mac. No subscription to yet another meeting service.
@@ -239,7 +240,7 @@ open vendor/ActaBar.app
 | Microphone → `yo` | `acta-mic` (`tools/acta-mic.swift`, AVAudioEngine) | System default input (`ACTA_MIC` to override); pads silence if the device stalls so both tracks stay aligned |
 | Stereo mix | `ffmpeg` | Left = yo, right = otros |
 | Transcript | `whisper-cli -l <spoken language> --vad -vmsd 15 -di` | full `large-v3-turbo`; `-di` labels each segment by the louder channel; `-vmsd 15` keeps segments short so turns get their own label |
-| Minutes | `claude -p --model opus` | stdin = `prompt-acta.md` (or `prompt-acta.en.md`) + glossary + `transcripcion.txt`; run without tools, MCP, hooks or session history |
+| Minutes | `claude -p --model opus` | stdin = `transcripcion.txt` fenced as data + glossary + `prompt-acta.md` (or `prompt-acta.en.md`); run without tools, MCP, hooks or session history, stopped after `ACTA_CLAUDE_TIMEOUT`; cited timestamps missing from the transcript are listed in the reviewer notes |
 
 If no Teams process can be tapped, `acta start` warns and records all system audio instead
 (browser, notifications and music included). Start Teams before `acta start`.
@@ -292,6 +293,7 @@ one garbled. Recheck with `scripts/f1-prueba.sh` on your own recordings.
 | `ACTA_ABRIR` | `1` | `0` does not open `acta.md` |
 | `ACTA_NOTIFICAR` | `1` | `0` disables the 30 s level notification |
 | `ACTA_CLAUDE_MODEL` | `opus` | Claude model used for the minutes |
+| `ACTA_CLAUDE_TIMEOUT` | `900` | Seconds before a minutes call that never answers is stopped (the transcript is kept; retry with `acta procesar`) |
 | `ACTA_IDIOMA_HABLADO` | `es` | spoken language for whisper: `es`, `en` or `auto` (`--hablado` wins) |
 | `ACTA_IDIOMA_ACTA` | `es` | language of the acta: `es` or `en` (`--idioma-acta` wins) |
 | `ACTA_INTERFAZ` | `sistema` | interface language of the CLI and the app: `sistema` (the system language: English when `LC_ALL`, else `LC_MESSAGES`, else `LANG` starts with `en`, otherwise Spanish), `es` or `en` |

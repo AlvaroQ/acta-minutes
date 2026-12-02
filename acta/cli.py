@@ -41,6 +41,7 @@ Variables de entorno:
   ACTA_ABRIR=0       no abrir acta.md al terminar
   ACTA_NOTIFICAR=0   sin notificaciones del vigilante de niveles
   ACTA_CLAUDE_MODEL  modelo de Claude para el acta (por defecto opus)
+  ACTA_CLAUDE_TIMEOUT  segundos máximos de espera a claude (por defecto 900)
   ACTA_TONO=0        sin el tono al empezar y al terminar una grabación
   ACTA_IDIOMA_HABLADO  idioma hablado (whisper -l): es, en o auto (por defecto es; --hablado manda)
   ACTA_IDIOMA_ACTA     idioma del acta: es o en (por defecto es; --idioma-acta manda)
@@ -68,6 +69,7 @@ Environment variables:
   ACTA_ABRIR=0       do not open acta.md when done
   ACTA_NOTIFICAR=0   no notifications from the level watcher
   ACTA_CLAUDE_MODEL  Claude model for the acta (default opus)
+  ACTA_CLAUDE_TIMEOUT  maximum seconds to wait for claude (default 900)
   ACTA_TONO=0        no tone when a recording starts and stops
   ACTA_IDIOMA_HABLADO  spoken language (whisper -l): es, en or auto (default es; --hablado wins)
   ACTA_IDIOMA_ACTA     language of the acta: es or en (default es; --idioma-acta wins)

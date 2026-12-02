@@ -2,17 +2,18 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
 import re
 import unittest
 
-from helpers import REPO, ActaTestCase
+from helpers import REPO, ActaTestCase, minutes_stdin
 
-MESSAGE = "Redacta el acta siguiendo las instrucciones del inicio."
+MESSAGE = "Redacta el acta siguiendo las instrucciones que acompañan a la transcripción."
 APPENDIX_HEADING = "\n---\n\n## Anexo: transcripción automática\n"
 
 
 class MinutesTest(ActaTestCase):
-    def test_the_glossary_also_reaches_claude_before_the_transcript(self):
+    def test_the_glossary_reaches_claude_outside_the_transcript_and_before_the_rules(self):
         self.actas.mkdir()
         (self.actas / "glosario.txt").write_text("Kubernetes, Terraform\nGrafana\n")
         folder = self.record("Demo")
@@ -20,11 +21,10 @@ class MinutesTest(ActaTestCase):
         result = self.acta("stop")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        template = (REPO / "prompt-acta.md").read_text()
         transcript = (folder / "transcripcion.txt").read_text()
-        glossary = ("\nGlosario (ortografía correcta de nombres y términos; úsala si la transcripción "
-                    "los escribe mal): Kubernetes, Terraform Grafana\n")
-        self.assertEqual((self.fake_dir / "claude.stdin").read_text(), template + glossary + "\n" + transcript)
+        stdin = (self.fake_dir / "claude.stdin").read_text()
+        self.assertEqual(stdin, minutes_stdin(transcript, glossary="Kubernetes, Terraform Grafana"))
+        self.assertNotIn("Kubernetes", stdin.split("</transcripcion>")[0], "the glossary is not part of the transcript")
 
     def test_stop_sends_template_and_transcript_to_claude_opus(self):
         folder = self.record("Demo")
@@ -35,9 +35,8 @@ class MinutesTest(ActaTestCase):
         call = self.calls("claude")[0]
         self.assertTrue(call.startswith("claude -p --model opus "), call)
         self.assertTrue(call.endswith(MESSAGE), call)
-        template = (REPO / "prompt-acta.md").read_text()
         transcript = (folder / "transcripcion.txt").read_text()
-        self.assertEqual((self.fake_dir / "claude.stdin").read_text(), template + "\n" + transcript)
+        self.assertEqual((self.fake_dir / "claude.stdin").read_text(), minutes_stdin(transcript))
         self.assertEqual((self.fake_dir / "claude.cwd").read_text().strip(), str(folder))
         self.assertIn("\n\nResumen de prueba.\n" + APPENDIX_HEADING, (folder / "acta.md").read_text())
         self.assertEqual(self.calls("open"), [f"open {folder}/acta.md"])
@@ -138,6 +137,60 @@ class MinutesTest(ActaTestCase):
 
         appendix = (folder / "acta.md").read_text().split(APPENDIX_HEADING)[1]
         self.assertTrue(appendix.endswith("\n````text\n[00:00:01] Yo: usa ``` aquí\n````\n"), appendix)
+
+    def test_a_claude_that_never_answers_is_stopped_and_the_transcript_kept(self):
+        folder = self.record("Demo")
+
+        result = self.acta("stop", ACTA_CLAUDE_TIMEOUT="1", FAKE_CLAUDE_SLEEP="30")
+
+        self.assertEqual(result.returncode, 5)
+        self.assertIn("claude no respondió en 1 s.", result.stderr)
+        self.assertIn("acta procesar", result.stderr)
+        self.assertFalse((folder / "acta.md").exists())
+        self.assertTrue((folder / "transcripcion.txt").exists())
+        child = int((self.fake_dir / "claude.child").read_text())
+        with self.assertRaises(ProcessLookupError, msg="claude's own children must be stopped too"):
+            os.kill(child, 0)
+
+    def claude_answers(self, text: str) -> str:
+        answer = self.fake_dir / "claude.answer"
+        answer.write_text(text)
+        return str(answer)
+
+    def test_timestamps_missing_from_the_transcript_are_flagged_for_the_reviewer(self):
+        folder = self.record("Demo")
+        answer = self.claude_answers(
+            "# Acta\n\n## 1. Resumen\n\nResumen de prueba.\n\n## 3. Decisiones\n\n"
+            "1. Publicar el viernes (acuerdo) [00:00:00]\n2. Revisar precios (propuesta) [00:09:59]\n"
+            "3. Migrar después [00:00:00-00:12:34]\n")
+
+        self.assertEqual(self.acta("stop", FAKE_CLAUDE_OUTPUT=answer).returncode, 0)
+
+        body = (folder / "acta.md").read_text().split(APPENDIX_HEADING)[0]
+        self.assertTrue(body.endswith(
+            "3. Migrar después [00:00:00-00:12:34]\n\n## Notas para el revisor\n\n"
+            "- Estas marcas de tiempo no aparecen en la transcripción; revísalas: [00:09:59], [00:12:34].\n"), body)
+
+    def test_flagged_timestamps_join_claudes_own_reviewer_notes(self):
+        folder = self.record("Demo")
+        answer = self.claude_answers(
+            "Resumen de prueba [00:07:00].\n\n## Notas para el revisor\n\n- Dudas sobre quién habla.\n")
+
+        self.assertEqual(self.acta("stop", FAKE_CLAUDE_OUTPUT=answer).returncode, 0)
+
+        body = (folder / "acta.md").read_text().split(APPENDIX_HEADING)[0]
+        self.assertEqual(body.count("## Notas para el revisor"), 1)
+        self.assertTrue(body.endswith(
+            "- Dudas sobre quién habla.\n"
+            "- Estas marcas de tiempo no aparecen en la transcripción; revísalas: [00:07:00].\n"), body)
+
+    def test_an_acta_whose_timestamps_all_exist_gets_no_extra_note(self):
+        folder = self.record("Demo")
+        answer = self.claude_answers("Resumen de prueba [00:00:00].\n")
+
+        self.assertEqual(self.acta("stop", FAKE_CLAUDE_OUTPUT=answer).returncode, 0)
+
+        self.assertNotIn("Notas para el revisor", (folder / "acta.md").read_text())
 
 
 if __name__ == "__main__":

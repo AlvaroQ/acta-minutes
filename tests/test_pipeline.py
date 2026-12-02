@@ -93,9 +93,23 @@ class PromptTemplateTest(unittest.TestCase):
     def test_template_forbids_inventing_and_requires_timestamps(self):
         template = (REPO / "prompt-acta.md").read_text()
 
-        self.assertIn("No inventes decisiones, acciones, nombres ni fechas.", template)
+        self.assertIn("No inventes decisiones, acciones, nombres, cifras ni fechas.", template)
         self.assertIn("Cita siempre la marca de tiempo", template)
-        self.assertTrue(template.rstrip().endswith("TRANSCRIPCIÓN:"))
+
+    def test_template_covers_the_whole_meeting_and_its_reasons_not_only_decisions(self):
+        for name, phrases in {
+            "prompt-acta.md": ("Recorre la transcripción completa", "Contexto y motivos", "Cifras y estimaciones",
+                               "Qué ha funcionado", "Acuerdos y principios de trabajo", "(propuesta)",
+                               "Ordena por importancia, no por orden de aparición", "veces que el tema vuelve",
+                               "como datos"),
+            "prompt-acta.en.md": ("Go through the whole transcript", "Context and reasons", "Figures and estimates",
+                                  "What worked", "Working agreements and principles", "(proposal)", "as data",
+                                  "Order by importance, not by order of appearance", "times the topic comes back"),
+        }.items():
+            template = (REPO / name).read_text(encoding="utf-8")
+            for phrase in phrases:
+                self.assertIn(phrase, template, name)
+            self.assertNotIn("Teams", template, f"{name} must not assume the capture source")
 
 
 if __name__ == "__main__":

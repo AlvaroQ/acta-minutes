@@ -14,6 +14,19 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 ACTA = REPO / "bin" / "acta"
 
+
+def minutes_stdin(transcript: str, language: str = "es", glossary: str = "") -> str:
+    """What claude reads: the transcript fenced as data first, then the glossary, then the rules."""
+    tag, prompt = ("transcript", "prompt-acta.en.md") if language == "en" else ("transcripcion", "prompt-acta.md")
+    fenced = f"<{tag}>\n{transcript}</{tag}>\n\n"
+    if glossary and language == "en":
+        fenced += ("<glossary>\nCorrect spelling of names and terms; use it if the transcript misspells "
+                   f"them: {glossary}\n</glossary>\n\n")
+    elif glossary:
+        fenced += ("<glosario>\nOrtografía correcta de nombres y términos; úsala si la transcripción "
+                   f"los escribe mal: {glossary}\n</glosario>\n\n")
+    return fenced + (REPO / prompt).read_text(encoding="utf-8")
+
 FAKE_FFMPEG = r"""#!/bin/sh
 echo "ffmpeg $*" >> "$FAKE_LOG"
 for last; do :; done

@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import datetime
+import os
 import re
+import signal
 import subprocess
 from pathlib import Path
 from typing import Any, Dict
@@ -11,8 +13,8 @@ from . import session
 from .config import EXIT_MINUTES, ActaError, Config
 from .i18n import tr
 
-MESSAGE = "Redacta el acta siguiendo las instrucciones del inicio."
-MESSAGE_EN = "Write the minutes following the instructions at the start."
+MESSAGE = "Redacta el acta siguiendo las instrucciones que acompañan a la transcripción."
+MESSAGE_EN = "Write the minutes following the instructions that come with the transcript."
 
 
 def retry_hint() -> str:
@@ -103,29 +105,71 @@ def appendix(transcript: str, language: str = "es") -> str:
     )
 
 
+def compose_input(template: str, transcript: str, glossary: str, language: str) -> str:
+    """The transcript first, fenced as data, then the glossary, then the rules: long material
+    before the instructions, and nothing said in the meeting can pass for an instruction."""
+    tag = "transcript" if language == "en" else "transcripcion"
+    text = transcript if transcript.endswith("\n") else transcript + "\n"
+    fenced = f"<{tag}>\n{text}</{tag}>\n\n"
+    if glossary and language == "en":
+        fenced += ("<glossary>\nCorrect spelling of names and terms; use it if the transcript misspells "
+                   f"them: {glossary}\n</glossary>\n\n")
+    elif glossary:
+        # Whisper may still misspell names the glossary lists; Claude fixes them in the acta.
+        fenced += ("<glosario>\nOrtografía correcta de nombres y términos; úsala si la transcripción "
+                   f"los escribe mal: {glossary}\n</glosario>\n\n")
+    return fenced + template
+
+
+TIMESTAMP = re.compile(r"\b\d{2}:\d{2}:\d{2}\b")
+
+
+def flag_unknown_timestamps(body: str, transcript: str, language: str) -> str:
+    """Adds a reviewer note listing every [hh:mm:ss] Claude cites that no transcript line has."""
+    known = set(re.findall(r"^\[(\d{2}:\d{2}:\d{2})\]", transcript, flags=re.MULTILINE))
+    cited = [stamp for bracket in re.findall(r"\[([^\]\n]*)\]", body) for stamp in TIMESTAMP.findall(bracket)]
+    unknown = list(dict.fromkeys(stamp for stamp in cited if stamp not in known))
+    if not unknown:
+        return body
+    stamps = ", ".join(f"[{stamp}]" for stamp in unknown)
+    heading = REVIEWER_NOTES_HEADING_EN if language == "en" else REVIEWER_NOTES_HEADING
+    note = (f"- These timestamps do not appear in the transcript; check them: {stamps}.\n" if language == "en"
+            else f"- Estas marcas de tiempo no aparecen en la transcripción; revísalas: {stamps}.\n")
+    if f"\n{heading}\n" in f"\n{body}":
+        return body + note
+    return body + f"\n{heading}\n\n" + note
+
+
+def run_claude(cfg: Config, message: str, text: str, folder: Path) -> subprocess.CompletedProcess:
+    """Runs claude in its own process group, so a timeout also stops whatever it started."""
+    process = subprocess.Popen(
+        [cfg.tool("claude"), "-p", "--model", cfg.claude_model, *ISOLATION, message],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, cwd=folder, start_new_session=True,
+    )
+    try:
+        stdout, stderr = process.communicate(text, timeout=cfg.claude_timeout)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.communicate()
+        seconds = f"{cfg.claude_timeout:g}"
+        raise ActaError(tr(f"claude no respondió en {seconds} s.", f"claude did not answer within {seconds} s.")
+                        + f"\n{retry_hint()}", EXIT_MINUTES) from None
+    return subprocess.CompletedProcess(process.args, process.returncode, stdout, stderr)
+
+
 def write_minutes(cfg: Config, folder: Path) -> Path:
-    """Equivalent to: cat prompt-acta.md transcripcion.txt | claude -p --model opus "..." > acta.md"""
+    """Equivalent to: claude -p --model opus "..." < (transcript + glossary + prompt-acta.md) > acta.md"""
     language = session.languages(folder)[1]
     prompt = cfg.prompt_template
     template = (prompt.with_name("prompt-acta.en.md") if language == "en" else prompt).read_text(encoding="utf-8")
     transcript = (folder / "transcripcion.txt").read_text(encoding="utf-8")
-    glossary = cfg.glossary_terms()
-    if glossary and language == "en":
-        template += ("\nGlossary (correct spelling of names and terms; use it if the transcript "
-                     f"misspells them): {glossary}\n")
-    elif glossary:
-        # Whisper may still misspell names the glossary lists; Claude fixes them in the acta.
-        template += ("\nGlosario (ortografía correcta de nombres y términos; úsala si la transcripción "
-                     f"los escribe mal): {glossary}\n")
     try:
-        result = subprocess.run(
-            [cfg.tool("claude"), "-p", "--model", cfg.claude_model, *ISOLATION, MESSAGE_EN if language == "en" else MESSAGE],
-            input=template + "\n" + transcript,
-            capture_output=True,
-            text=True,
-            cwd=folder,
-        )
+        result = run_claude(cfg, MESSAGE_EN if language == "en" else MESSAGE,
+                            compose_input(template, transcript, cfg.glossary_terms(), language), folder)
     except ActaError as error:
+        if error.code == EXIT_MINUTES:
+            raise
         raise ActaError(f"{error}\n{retry_hint()}", EXIT_MINUTES) from error
     if result.returncode != 0 or not result.stdout.strip():
         detail = result.stderr.strip()[-600:] or tr("claude no devolvió texto.", "claude returned no text.")
@@ -133,6 +177,6 @@ def write_minutes(cfg: Config, folder: Path) -> Path:
             tr("No se pudo generar el acta con claude.", "Could not generate the minutes with claude.")
             + f"\n{detail}\n{retry_hint()}", EXIT_MINUTES)
     minutes = folder / "acta.md"
-    body = _drop_title(result.stdout).rstrip("\n") + "\n"
+    body = flag_unknown_timestamps(_drop_title(result.stdout).rstrip("\n") + "\n", transcript, language)
     minutes.write_text(header(session.read_meta(folder)) + body + appendix(transcript, language), encoding="utf-8")
     return minutes
