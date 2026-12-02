@@ -2,6 +2,10 @@
 
 **Take the minutes of your meetings without writing them: walk out with the minutes already drafted.**
 
+![The acta menu bar menu and the Minutes window showing the minutes of an example meeting, with summary, decisions, an action table and timestamps](docs/images/minutes-viewer.png)
+
+*Example meeting with fictional data.*
+
 `acta` is a meeting-minutes tool for macOS. It records the meetings you join on your Mac (Teams, Google Meet in the browser, Zoom or any
 other app, or just your microphone), transcribes them **locally** with Whisper and has Claude
 draft clean, structured minutes: summary, decisions, an action table with owners and dates, and
@@ -175,6 +179,8 @@ meeting. It is a thin layer: every click runs this repository's `bin/acta`.
 | Abrir actas… (⌘O) | opens the *Actas* window, below |
 | Ajustes… (⌘,) | the settings window: default source and microphone, Claude model, glossary, tone. Reads `acta ajustes --json`, saves with `acta ajustes --poner`; a setting fixed by an environment variable is shown greyed out with its variable |
 | Por terminar (only when a session is half-processed) → Reintentar, Abrir carpeta · Recientes → the last 5 actas, opened in the Actas window | `acta sesiones --json` every 2 s, `acta procesar` |
+
+![The acta Settings window: default source, microphone, start and end tone, Claude model, spoken language, language of the minutes, glossary and interface language](docs/images/settings.png)
 
 ### Actas window
 
