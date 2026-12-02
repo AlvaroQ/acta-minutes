@@ -67,6 +67,11 @@ final class ShareCopyTimestampTests: XCTestCase {
         XCTAssertEqual(ShareCopy.strip(table), "| Acción | Ref. |\n|---|---|\n| A | |\n| B | ver acta |\n")
     }
 
+    func testRemovesTimeSpansToo() {
+        XCTAssertEqual(ShareCopy.strip("**Plazos** (~20 min) [00:12:05-00:31:40] [01:05:10]\n- Riesgo [00:01:00–00:02:00].\n"),
+                       "**Plazos** (~20 min)\n- Riesgo.\n")
+    }
+
     func testLeavesBracketsThatAreNotTimestampsAndCodeBlocks() {
         let text = "Ver [nota] y [1:2:3].\n\n```\n[00:00:01] literal\n```\n"
         XCTAssertEqual(ShareCopy.strip(text), text)

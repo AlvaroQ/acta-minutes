@@ -136,10 +136,11 @@ public enum ShareCopy {
     static func isBlank(_ line: String) -> Bool { line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     static func isRule(_ line: String) -> Bool { line.trimmingCharacters(in: .whitespacesAndNewlines) == "---" }
 
-    nonisolated(unsafe) static let timestamp = #/ *\[\d{2}:[0-5]\d:[0-5]\d\]/#
+    nonisolated(unsafe) static let timestamp =
+        #/ *\[\d{2}:[0-5]\d:[0-5]\d(?:\s*[-–]\s*\d{2}:[0-5]\d:[0-5]\d)?\]/#
 
-    /// `[hh:mm:ss]` only make sense next to the transcript: the shared copy drops them (and the
-    /// space before each), outside code blocks.
+    /// `[hh:mm:ss]` and spans `[hh:mm:ss-hh:mm:ss]` only make sense next to the transcript: the
+    /// shared copy drops them (and the space before each), outside code blocks.
     static func removeTimestamps(_ lines: [String]) -> [String] {
         var fenced = false
         return lines.map { line in
@@ -288,12 +289,19 @@ public struct Timestamp: Equatable {
 }
 
 public enum Timestamps {
-    nonisolated(unsafe) static let pattern = #/\[(\d{2}):([0-5]\d):([0-5]\d)\]/#
+    /// `[hh:mm:ss]`, or a span `[hh:mm:ss-hh:mm:ss]` (hyphen or en dash) whose two ends both jump.
+    nonisolated(unsafe) static let pattern =
+        #/\[(\d{2}):([0-5]\d):([0-5]\d)(?:\s*[-–]\s*(\d{2}):([0-5]\d):([0-5]\d))?\]/#
 
     public static func find(in text: String) -> [Timestamp] {
-        text.matches(of: pattern).map { match in
-            Timestamp(range: match.range,
-                      seconds: Int(match.1)! * 3600 + Int(match.2)! * 60 + Int(match.3)!)
+        text.matches(of: pattern).flatMap { match -> [Timestamp] in
+            let start = Int(match.1)! * 3600 + Int(match.2)! * 60 + Int(match.3)!
+            guard let hours = match.4, let minutes = match.5, let seconds = match.6 else {
+                return [Timestamp(range: match.range, seconds: start)]
+            }
+            return [Timestamp(range: match.range.lowerBound..<match.3.endIndex, seconds: start),
+                    Timestamp(range: hours.startIndex..<match.range.upperBound,
+                              seconds: Int(hours)! * 3600 + Int(minutes)! * 60 + Int(seconds)!)]
         }
     }
 

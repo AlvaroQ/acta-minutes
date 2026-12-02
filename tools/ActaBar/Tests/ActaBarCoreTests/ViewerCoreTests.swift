@@ -81,6 +81,13 @@ final class TimestampsTests: XCTestCase {
         XCTAssertEqual(found.map(\.seconds), [64, 5436])
         XCTAssertEqual(found.map { String(text[$0.range]) }, ["[00:01:04]", "[01:30:36]"])
     }
+
+    func testBothEndsOfATimeSpanJump() {
+        let text = "Tema [00:12:05-00:31:40] y [00:01:00 – 00:02:00]."
+        let found = Timestamps.find(in: text)
+        XCTAssertEqual(found.map(\.seconds), [725, 1900, 60, 120])
+        XCTAssertEqual(found.map { String(text[$0.range]) }, ["[00:12:05", "00:31:40]", "[00:01:00", "00:02:00]"])
+    }
 }
 
 final class TranscriptLineTests: XCTestCase {

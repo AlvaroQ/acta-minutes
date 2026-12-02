@@ -50,7 +50,8 @@ class MinutesTest(ActaTestCase):
         today = datetime.date.today().isoformat()
         self.assertTrue(minutes.startswith("# Acta · Revisión con cliente\n\n"), minutes)
         self.assertRegex(minutes, re.escape(f"Fecha: {today} · ") + r"\d\d:\d\d-\d\d:\d\d \(1 min\) · Teams")
-        self.assertIn("pendiente de revisión", minutes)
+        self.assertNotIn("Borrador generado por Claude", minutes)
+        self.assertRegex(minutes, r"\(1 min\) · Teams\n\nResumen de prueba\.\n")
         self.assertEqual(minutes.count("\n# "), 0, "Claude's own title must be dropped")
         self.assertIn("\n\nResumen de prueba.\n" + APPENDIX_HEADING, minutes)
 
