@@ -240,7 +240,7 @@ open vendor/ActaBar.app
 | Microphone → `yo` | `acta-mic` (`tools/acta-mic.swift`, AVAudioEngine) | System default input (`ACTA_MIC` to override); pads silence if the device stalls so both tracks stay aligned |
 | Stereo mix | `ffmpeg` | Left = yo, right = otros |
 | Transcript | `whisper-cli -l <spoken language> --vad -vmsd 15 -di` | full `large-v3-turbo`; `-di` labels each segment by the louder channel; `-vmsd 15` keeps segments short so turns get their own label |
-| Minutes | `claude -p --model opus` | stdin = `transcripcion.txt` fenced as data + glossary + `prompt-acta.md` (or `prompt-acta.en.md`); run without tools, MCP, hooks or session history, stopped after `ACTA_CLAUDE_TIMEOUT`; cited timestamps missing from the transcript are listed in the reviewer notes |
+| Minutes | `claude -p --model opus` | stdin = `transcripcion.txt` fenced as data + glossary + `prompt-acta.md` (or `prompt-acta.en.md`); run without tools, MCP, hooks or session history, stopped after `ACTA_CLAUDE_TIMEOUT`; cited timestamps up to 2 s off a transcript line are moved onto it, and the rest are listed in the reviewer notes |
 
 If no Teams process can be tapped, `acta start` warns and records all system audio instead
 (browser, notifications and music included). Start Teams before `acta start`.

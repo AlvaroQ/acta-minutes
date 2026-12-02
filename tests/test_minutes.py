@@ -192,6 +192,20 @@ class MinutesTest(ActaTestCase):
 
         self.assertNotIn("Notas para el revisor", (folder / "acta.md").read_text())
 
+    def test_timestamps_up_to_two_seconds_off_are_moved_to_the_transcript_line(self):
+        folder = self.record("Demo")
+        answer = self.claude_answers(
+            "Especificación [00:01:04] y cierre [01:02:01], tramo [00:00:02-00:01:00], "
+            "hora de la cita 10:30 (sin corchetes) y [00:01:05] lejos.\n")
+
+        self.assertEqual(self.acta("stop", FAKE_CLAUDE_OUTPUT=answer).returncode, 0)
+
+        body = (folder / "acta.md").read_text().split(APPENDIX_HEADING)[0]
+        self.assertIn("Especificación [00:01:02] y cierre [01:02:03], tramo [00:00:00-00:01:02], "
+                      "hora de la cita 10:30 (sin corchetes) y [00:01:05] lejos.\n", body)
+        self.assertTrue(body.endswith(
+            "- Estas marcas de tiempo no aparecen en la transcripción; revísalas: [00:01:05].\n"), body)
+
 
 if __name__ == "__main__":
     unittest.main()

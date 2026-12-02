@@ -121,14 +121,33 @@ def compose_input(template: str, transcript: str, glossary: str, language: str) 
     return fenced + template
 
 
-TIMESTAMP = re.compile(r"\b\d{2}:\d{2}:\d{2}\b")
+TIMESTAMP = re.compile(r"\b(\d{2}):(\d{2}):(\d{2})\b")
+# Claude sometimes cites a second inside a Whisper segment instead of the line's own start.
+SNAP_SECONDS = 2
 
 
-def flag_unknown_timestamps(body: str, transcript: str, language: str) -> str:
-    """Adds a reviewer note listing every [hh:mm:ss] Claude cites that no transcript line has."""
-    known = set(re.findall(r"^\[(\d{2}:\d{2}:\d{2})\]", transcript, flags=re.MULTILINE))
-    cited = [stamp for bracket in re.findall(r"\[([^\]\n]*)\]", body) for stamp in TIMESTAMP.findall(bracket)]
-    unknown = list(dict.fromkeys(stamp for stamp in cited if stamp not in known))
+def _seconds(stamp: str) -> int:
+    hours, minutes, seconds = (int(part) for part in stamp.split(":"))
+    return hours * 3600 + minutes * 60 + seconds
+
+
+def check_timestamps(body: str, transcript: str, language: str) -> str:
+    """Moves every bracketed [hh:mm:ss] up to SNAP_SECONDS off onto its transcript line, so the
+    viewer jumps to it, and adds a reviewer note listing the ones no transcript line is near."""
+    known = sorted({_seconds(stamp) for stamp in re.findall(r"^\[(\d{2}:\d{2}:\d{2})\]", transcript, flags=re.MULTILINE)})
+    unknown: list = []
+
+    def snap(match: "re.Match[str]") -> str:
+        stamp = match.group(0)
+        value = _seconds(stamp)
+        nearest = min(known, key=lambda line: abs(line - value), default=None)
+        if nearest is not None and abs(nearest - value) <= SNAP_SECONDS:
+            return f"{nearest // 3600:02d}:{nearest % 3600 // 60:02d}:{nearest % 60:02d}"
+        if stamp not in unknown:
+            unknown.append(stamp)
+        return stamp
+
+    body = re.sub(r"\[[^\]\n]*\]", lambda bracket: TIMESTAMP.sub(snap, bracket.group(0)), body)
     if not unknown:
         return body
     stamps = ", ".join(f"[{stamp}]" for stamp in unknown)
@@ -177,6 +196,6 @@ def write_minutes(cfg: Config, folder: Path) -> Path:
             tr("No se pudo generar el acta con claude.", "Could not generate the minutes with claude.")
             + f"\n{detail}\n{retry_hint()}", EXIT_MINUTES)
     minutes = folder / "acta.md"
-    body = flag_unknown_timestamps(_drop_title(result.stdout).rstrip("\n") + "\n", transcript, language)
+    body = check_timestamps(_drop_title(result.stdout).rstrip("\n") + "\n", transcript, language)
     minutes.write_text(header(session.read_meta(folder)) + body + appendix(transcript, language), encoding="utf-8")
     return minutes
