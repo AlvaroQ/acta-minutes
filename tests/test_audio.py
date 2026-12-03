@@ -133,10 +133,10 @@ class NoValidationTest(ActaTestCase):
         self.assertIn("Para terminar: acta stop", result.stdout)
 
     def test_a_legacy_audio_dias_setting_is_ignored_quietly(self):
-        settings = self.tmp / "home" / ".config" / "acta" / "ajustes.json"
+        settings = self.tmp / "home" / ".config" / "acta" / "settings.json"
         settings.parent.mkdir(parents=True)
         settings.write_text(json.dumps({"audio_dias": 7, "analisis_n": 4, "analisis_simultaneos": 2,
-                                        "analisis_web": False, "tono": False}))
+                                        "analisis_web": False, "tone": False}))
 
         result = self.acta("ajustes", "--json")
         status = self.acta("status")
@@ -146,7 +146,7 @@ class NoValidationTest(ActaTestCase):
         self.assertIsNone(data["error"])
         for legacy in ("audio_dias", "analisis_n", "analisis_simultaneos", "analisis_web"):
             self.assertNotIn(legacy, data["ajustes"])
-        self.assertEqual(data["ajustes"]["tono"]["valor"], False)
+        self.assertEqual(data["ajustes"]["tone"]["valor"], False)
         self.assertNotIn("Aviso", status.stderr)
 
 

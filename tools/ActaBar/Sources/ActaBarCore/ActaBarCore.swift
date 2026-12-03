@@ -84,12 +84,14 @@ public enum ActaCommand {
     case fuentes
     case setSetting(key: String, value: String)
     case settings
+    case editPrompt
+    case resetPrompt
 
-    /// The settings commands read and write `idioma_interfaz` itself: forcing ACTA_INTERFAZ on them
+    /// The settings commands read and write `interface_language` itself: forcing ACTA_INTERFAZ on them
     /// would make the CLI report the setting as fixed by the environment (and hide `sistema`).
     public var passesInterfaceLanguage: Bool {
         switch self {
-        case .setSetting, .settings: return false
+        case .setSetting, .settings, .editPrompt, .resetPrompt: return false
         default: return true
         }
     }
@@ -112,6 +114,8 @@ public enum ActaCommand {
         case .fuentes: return ["fuentes", "--json"]
         case let .setSetting(key, value): return ["ajustes", "--poner", "\(key)=\(value)"]
         case .settings: return ["ajustes", "--json"]
+        case .editPrompt: return ["ajustes", "--editar-prompt"]
+        case .resetPrompt: return ["ajustes", "--restablecer-prompt"]
         }
     }
 

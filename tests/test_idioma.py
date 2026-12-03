@@ -10,7 +10,7 @@ from helpers import REPO, ActaTestCase, minutes_stdin
 class MeetingLanguageTest(ActaTestCase):
     def setUp(self):
         super().setUp()
-        self.settings = self.tmp / "home" / ".config" / "acta" / "ajustes.json"
+        self.settings = self.tmp / "home" / ".config" / "acta" / "settings.json"
 
     def setting(self, key: str, **env: str) -> dict:
         result = self.acta("ajustes", "--json", **env)
@@ -25,24 +25,24 @@ class MeetingLanguageTest(ActaTestCase):
 
     def test_both_settings_default_to_spanish_and_file_then_environment_win(self):
         self.assertEqual(
-            self.setting("idioma_hablado"), {"valor": "es", "origen": "defecto", "variable": "ACTA_IDIOMA_HABLADO"})
+            self.setting("spoken_language"), {"valor": "es", "origen": "defecto", "variable": "ACTA_IDIOMA_HABLADO"})
         self.assertEqual(
-            self.setting("idioma_acta"), {"valor": "es", "origen": "defecto", "variable": "ACTA_IDIOMA_ACTA"})
+            self.setting("minutes_language"), {"valor": "es", "origen": "defecto", "variable": "ACTA_IDIOMA_ACTA"})
         self.settings.parent.mkdir(parents=True)
-        self.settings.write_text(json.dumps({"idioma_hablado": "auto", "idioma_acta": "en"}))
-        self.assertEqual(self.setting("idioma_hablado")["valor"], "auto")
-        self.assertEqual(self.setting("idioma_acta")["origen"], "fichero")
-        self.assertEqual(self.setting("idioma_hablado", ACTA_IDIOMA_HABLADO="en")["origen"], "entorno")
-        self.assertEqual(self.setting("idioma_acta", ACTA_IDIOMA_ACTA="es")["valor"], "es")
+        self.settings.write_text(json.dumps({"spoken_language": "auto", "minutes_language": "en"}))
+        self.assertEqual(self.setting("spoken_language")["valor"], "auto")
+        self.assertEqual(self.setting("minutes_language")["origen"], "fichero")
+        self.assertEqual(self.setting("spoken_language", ACTA_IDIOMA_HABLADO="en")["origen"], "entorno")
+        self.assertEqual(self.setting("minutes_language", ACTA_IDIOMA_ACTA="es")["valor"], "es")
 
     def test_the_settings_only_accept_their_own_values(self):
-        spoken = self.acta("ajustes", "--poner", "idioma_hablado=fr")
-        written = self.acta("ajustes", "--poner", "idioma_acta=auto")
+        spoken = self.acta("ajustes", "--poner", "spoken_language=fr")
+        written = self.acta("ajustes", "--poner", "minutes_language=auto")
 
         self.assertEqual(spoken.returncode, 1)
-        self.assertIn("'idioma_hablado' debe ser es, en o auto", spoken.stderr)
+        self.assertIn("'spoken_language' debe ser es, en o auto", spoken.stderr)
         self.assertEqual(written.returncode, 1)
-        self.assertIn("'idioma_acta' debe ser es o en", written.stderr)
+        self.assertIn("'minutes_language' debe ser es o en", written.stderr)
 
     def test_the_removed_idioma_reunion_setting_is_gone(self):
         result = self.acta("ajustes", "--poner", "idioma_reunion=en")

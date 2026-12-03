@@ -145,7 +145,7 @@ check your company policy and client NDAs before sending transcripts to Claude.
 | `acta procesar [carpeta]` | Runs the steps still missing (after a whisper or Claude failure) |
 | `acta borrar carpeta` | Moves a session folder to the macOS Trash (recoverable there); refuses the live recording and anything that is not a session folder directly inside `ACTA_DIR` |
 | `acta renombrar carpeta "nombre"` | Changes the name (subject) a session is listed with; the folder and acta.md stay as they are. Refuses the live recording, an empty name and anything that is not a session folder directly inside `ACTA_DIR` |
-| `acta ajustes [--json] [--poner clave=valor]` | Shows the effective settings and their origin, or saves one key in `~/.config/acta/ajustes.json` |
+| `acta ajustes [--json] [--poner clave=valor] [--editar-prompt] [--restablecer-prompt]` | Shows the effective settings and their origin, saves one key in `~/.config/acta/settings.json`, or edits and resets the minutes prompt |
 
 `--solo-local` is for sensitive meetings: the session is transcribed but nothing is sent to
 Claude, now or in a later `acta procesar`.
@@ -174,11 +174,11 @@ meeting. It is a thin layer: every click runs this repository's `bin/acta`.
 |------|------|
 | Probar micrófono y audio… | `acta probar`, result in a dialog |
 | Empezar reunión con Teams… | asks for the subject and *Solo local*, then `acta start --fuente teams`, whatever the default source is (the default is not changed) |
-| Grabar con → Teams · Navegador (Meet…) · Solo micrófono · Todo el sistema · Otra app… | `acta fuentes --json` for the list; the choice is saved as the default (`acta ajustes --poner fuente=…`), then the recording starts. *Otra app…* opens a picker in /Applications |
+| Grabar con → Teams · Navegador (Meet…) · Solo micrófono · Todo el sistema · Otra app… | `acta fuentes --json` for the list; the choice is saved as the default (`acta ajustes --poner source=…`), then the recording starts. *Otra app…* opens a picker in /Applications |
 | While recording: subject, start time, level of *yo* and *otros* (no *otros* line for *Solo micrófono*) | `acta status --json` every 2 s |
 | Terminar y redactar el acta / Terminar solo en local / Descartar la grabación… | `acta stop`, `--solo-local`, `--descartar` (asks first) |
 | Abrir actas… (⌘O) | opens the *Actas* window, below |
-| Ajustes… (⌘,) | the settings window: default source and microphone, Claude model, glossary, tone. Reads `acta ajustes --json`, saves with `acta ajustes --poner`; a setting fixed by an environment variable is shown greyed out with its variable |
+| Ajustes… (⌘,) | the settings window: default source and microphone, Claude model, minutes instructions (the *Cambiar* menu: *Editar…* edits a copy of the bundled prompt, *Elegir otro fichero…* picks your own, *Restablecer las de fábrica…* goes back to the factory prompt), glossary, tone. Reads `acta ajustes --json`, saves with `acta ajustes --poner`; a setting fixed by an environment variable is shown greyed out with its variable; the version sits in the bottom corner |
 | Por terminar (only when a session is half-processed) → Reintentar, Abrir carpeta · Recientes → the last 5 actas, opened in the Actas window | `acta sesiones --json` every 2 s, `acta procesar` |
 
 ![The acta Settings window: default source, microphone, start and end tone, Claude model, spoken language, language of the minutes, glossary and interface language](docs/images/settings.png)
@@ -251,11 +251,11 @@ If no Teams process can be tapped, `acta start` warns and records all system aud
 (Bottle) as soon as the recorders stop, before transcribing. It plays on this Mac's output only:
 the Teams, browser and app taps never include acta, so the call does not get it. With open
 speakers the microphone can pick it up, and with source `sistema` it lands in the *otros* track;
-with headphones only you hear it. Turn it off with `ACTA_TONO=0` or the `tono` setting.
+with headphones only you hear it. Turn it off with `ACTA_TONO=0` or the `tone` setting.
 
 ### Capture sources
 
-`--fuente` (or `ACTA_FUENTE`, or the `fuente` setting) chooses what the second track records:
+`--fuente` (or `ACTA_FUENTE`, or the `source` setting) chooses what the second track records:
 
 | Source | Records as *otros* |
 |--------|--------------------|
@@ -293,6 +293,7 @@ one garbled. Recheck with `scripts/f1-prueba.sh` on your own recordings.
 | `ACTA_ABRIR` | `1` | `0` does not open `acta.md` |
 | `ACTA_NOTIFICAR` | `1` | `0` disables the 30 s level notification |
 | `ACTA_CLAUDE_MODEL` | `opus` | Claude model used for the minutes |
+| `ACTA_PROMPT` | `prompt-acta.md` / `prompt-acta.en.md` | Your own instructions for the minutes, used for every language instead of the bundled prompt; the transcript and glossary are still placed before them. Keep a `## Notas para el revisor` (or `## Notes for the reviewer`) block if you want the viewer to highlight it. The menu bar app reads the `prompt` setting instead (see below) |
 | `ACTA_CLAUDE_TIMEOUT` | `900` | Seconds before a minutes call that never answers is stopped (the transcript is kept; retry with `acta procesar`) |
 | `ACTA_IDIOMA_HABLADO` | `es` | spoken language for whisper: `es`, `en` or `auto` (`--hablado` wins) |
 | `ACTA_IDIOMA_ACTA` | `es` | language of the acta: `es` or `en` (`--idioma-acta` wins) |
@@ -307,23 +308,30 @@ style never reach it.
 ### Settings file
 
 The menu bar app does not see your shell environment, so the settings it needs also live in
-`~/.config/acta/ajustes.json`, shared by the CLI and the app. Precedence: environment variable >
+`~/.config/acta/settings.json`, shared by the CLI and the app (an older `ajustes.json` is renamed to it the first time it is read, and its Spanish keys such as `microfono` are still read and replaced by the English ones when a setting is saved). Precedence: environment variable >
 file > default, so nothing changes for you until the file exists.
 
 | Key | Variable | Values |
 |-----|----------|--------|
-| `fuente` | `ACTA_FUENTE` (or `ACTA_TAP`) | `teams`, `navegador`, `microfono`, `sistema`, `app:<path .app>` |
-| `microfono` | `ACTA_MIC` | part of the input device name, `default` |
-| `modelo_claude` | `ACTA_CLAUDE_MODEL` | e.g. `opus`, `sonnet` |
-| `tono` | `ACTA_TONO` | sí/no |
-| `idioma_hablado` | `ACTA_IDIOMA_HABLADO` | `es` / `en` / `auto` |
-| `idioma_acta` | `ACTA_IDIOMA_ACTA` | `es` / `en` |
-| `idioma_interfaz` | `ACTA_INTERFAZ` | `sistema` / `es` / `en` |
+| `source` | `ACTA_FUENTE` (or `ACTA_TAP`) | `teams`, `navegador`, `microfono`, `sistema`, `app:<path .app>` |
+| `microphone` | `ACTA_MIC` | part of the input device name, `default` |
+| `claude_model` | `ACTA_CLAUDE_MODEL` | e.g. `opus`, `sonnet` |
+| `tone` | `ACTA_TONO` | sí/no |
+| `spoken_language` | `ACTA_IDIOMA_HABLADO` | `es` / `en` / `auto` |
+| `minutes_language` | `ACTA_IDIOMA_ACTA` | `es` / `en` |
+| `interface_language` | `ACTA_INTERFAZ` | `sistema` / `es` / `en` |
+| `prompt` | `ACTA_PROMPT` | path of your own prompt file; `prompt=` goes back to the bundled one |
+
+`acta ajustes --editar-prompt` prints the prompt file to edit: the one in use, or the first time
+a copy of the bundled prompt for the language of the minutes, saved as
+`~/.config/acta/prompt-acta.md` (or `prompt-acta.en.md`) and selected. The repository file is
+never edited, so updates keep working. `acta ajustes --restablecer-prompt` goes back to the
+factory prompt and deletes that copy; a file you chose yourself is never deleted.
 
 ```bash
 acta ajustes                        # effective values and where each one comes from
 acta ajustes --json                 # same, for the app
-acta ajustes --poner microfono=Anker  # validates and saves one key, keeps the others
+acta ajustes --poner microphone=Anker  # validates and saves one key, keeps the others
 ```
 
 A broken file is reported by `acta ajustes` (exit 1) and as a warning by the other commands,
@@ -349,6 +357,11 @@ python3 -m unittest discover -s tests     # stdlib only; external tools are fake
 swift test --package-path tools/ActaBar   # menu bar app logic (JSON, commands, runner)
 scripts/f1-prueba.sh reunion.mp4 "glosario"   # compare both models on a real recording
 ```
+
+The minutes are written through a small port, `MinutesWriter` in `acta/writer.py`:
+`write_minutes` builds the input and post-processes the answer, and the adapter only turns that
+input into Markdown. `ClaudeCliWriter` (the isolated `claude -p` call) is the only adapter; another
+provider is another class with the same `write(message, text, cwd)` method.
 
 Out of scope for now: telling the external participants apart (pyannote), live transcription.
 

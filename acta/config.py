@@ -1,4 +1,4 @@
-"""Settings read from the environment and ~/.config/acta/ajustes.json, plus lookup of the external tools."""
+"""Settings read from the environment and ~/.config/acta/settings.json, plus lookup of the external tools."""
 from __future__ import annotations
 
 import os
@@ -49,6 +49,7 @@ class Config:
     acta_language: str = "es"  # language of the acta of new recordings: es or en
     tone: bool = True  # a short sound on this Mac when a recording starts and stops
     claude_timeout: float = 900.0  # seconds before a claude call that never answers is stopped
+    custom_prompt: Optional[Path] = None  # prompt / ACTA_PROMPT: replaces the bundled prompt for every language
     settings: Any = None  # settings.Effective: values, origins and problems of the shared file
 
     def glossary_terms(self) -> str:
@@ -85,7 +86,7 @@ def load(env: Mapping[str, str] = os.environ) -> Config:
 
     effective = shared.resolve(env)
     values = dict(effective.values)
-    for key in ("tono", "idioma_hablado", "idioma_acta", "idioma_interfaz"):
+    for key in ("tone", "spoken_language", "minutes_language", "interface_language"):
         if effective.origins[key] == shared.ORIGIN_ENV:
             try:
                 values[key] = shared.BY_KEY[key].parse(values[key])
@@ -94,14 +95,14 @@ def load(env: Mapping[str, str] = os.environ) -> Config:
                 values[key] = shared.BY_KEY[key].default
     actas_dir = Path(env.get("ACTA_DIR") or Path.home() / "Actas").expanduser()
     models_dir = Path(env.get("ACTA_MODELS_DIR") or Path.home() / "whisper-models").expanduser()
-    tap_mode = values["fuente"]
-    variable = effective.variables["fuente"]
+    tap_mode = values["source"]
+    variable = effective.variables["source"]
     if variable == "ACTA_TAP" and tap_mode not in ("teams", "sistema"):
         raise ActaError(tr(f"ACTA_TAP debe ser 'teams' o 'sistema', no '{tap_mode}'.",
                            f"ACTA_TAP must be 'teams' or 'sistema', not '{tap_mode}'."))
-    if effective.origins["fuente"] == shared.ORIGIN_ENV:
+    if effective.origins["source"] == shared.ORIGIN_ENV:
         try:
-            tap_mode = shared.BY_KEY["fuente"].parse(tap_mode)
+            tap_mode = shared.BY_KEY["source"].parse(tap_mode)
         except ValueError as error:
             raise ActaError(tr(f"La fuente de {variable} {error}.", f"The source of {variable} {error}.")) from None
     return Config(
@@ -110,19 +111,20 @@ def load(env: Mapping[str, str] = os.environ) -> Config:
         vad_model=models_dir / env.get("ACTA_VAD_MODEL", "ggml-silero-v5.1.2.bin"),
         glossary=Path(env.get("ACTA_GLOSARIO") or actas_dir / "glosario.txt").expanduser(),
         prompt_template=REPO / "prompt-acta.md",
-        mic=values["microfono"],
+        mic=values["microphone"],
         tap_mode=tap_mode,
         teams_pids=_parse_pids(env.get("ACTA_TEAMS_PIDS")),
         source_pids=_parse_pids(env.get("ACTA_FUENTE_PIDS")),
-        claude_model=values["modelo_claude"],
+        claude_model=values["claude_model"],
         claude_timeout=float(env.get("ACTA_CLAUDE_TIMEOUT", "900")),
+        custom_prompt=Path(values["prompt"]).expanduser() if values["prompt"] else None,
         startup_wait=float(env.get("ACTA_ARRANQUE_S", "1.5")),
         watch_after=float(env.get("ACTA_VIGILAR_S", "30")),
         check_seconds=float(env.get("ACTA_PROBAR_S", "8")),
         notify=env.get("ACTA_NOTIFICAR", "1") != "0",
         open_minutes=env.get("ACTA_ABRIR", "1") != "0",
-        spoken_language=values["idioma_hablado"],
-        acta_language=values["idioma_acta"],
-        tone=values["tono"],
+        spoken_language=values["spoken_language"],
+        acta_language=values["minutes_language"],
+        tone=values["tone"],
         settings=effective,
     )

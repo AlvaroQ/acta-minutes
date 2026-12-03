@@ -374,6 +374,13 @@ public enum Search {
 
 /// Where the sessions live, resolved like acta/config.py (ACTA_DIR, else ~/Actas).
 public enum ActaPaths {
+    /// A path as the user reads it: under the home folder it starts with `~`.
+    public static func displayPath(_ path: String, home: String = NSHomeDirectory()) -> String {
+        if path == home { return "~" }
+        if path.hasPrefix(home + "/") { return "~" + path.dropFirst(home.count) }
+        return path
+    }
+
     public static func actasDir(environment: [String: String] = ProcessInfo.processInfo.environment,
                                 home: String = NSHomeDirectory()) -> URL {
         guard let raw = environment["ACTA_DIR"], !raw.isEmpty else {

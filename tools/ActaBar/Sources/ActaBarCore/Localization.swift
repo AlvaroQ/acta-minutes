@@ -5,7 +5,7 @@ import Foundation
 public enum InterfaceLanguage: String, CaseIterable, Equatable {
     case es, en
 
-    /// The values of the `idioma_interfaz` setting.
+    /// The values of the `interface_language` setting.
     public static let systemChoice = "sistema"
 
     /// `sistema` (or anything unknown, or no value yet) follows the system: English when the first

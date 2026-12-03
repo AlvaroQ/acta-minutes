@@ -2,16 +2,14 @@
 from __future__ import annotations
 
 import datetime
-import os
 import re
-import signal
-import subprocess
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from . import session
 from .config import EXIT_MINUTES, ActaError, Config
 from .i18n import tr
+from .writer import MinutesWriter, default_writer
 
 MESSAGE = "Redacta el acta siguiendo las instrucciones que acompañan a la transcripción."
 MESSAGE_EN = "Write the minutes following the instructions that come with the transcript."
@@ -30,18 +28,6 @@ REVIEWER_NOTES_HEADING = "## Notas para el revisor"
 # The same two headings for meetings in English (prompt-acta.en.md); the viewer knows both.
 APPENDIX_HEADING_EN = "## Appendix: automatic transcript"
 REVIEWER_NOTES_HEADING_EN = "## Notes for the reviewer"
-# Keep the user's hooks, MCP servers, instructions (~/.claude/CLAUDE.md, output style) and session
-# history out of every claude call: they could alter the result or store the transcript elsewhere.
-# `--setting-sources ""` is what keeps CLAUDE.md and the output style out (checked 2026-12-01).
-CONTEXT_ISOLATION = [
-    "--strict-mcp-config",
-    "--disable-slash-commands",
-    "--no-session-persistence",
-    "--setting-sources", "",
-    "--settings", '{"disableAllHooks":true}',
-]
-# The minutes call also gets no tools at all.
-ISOLATION = ["--tools", "", *CONTEXT_ISOLATION]
 
 
 # `sistema` keeps "Teams": it is the long-standing fallback for Teams calls (pinned by test_minutes).
@@ -156,43 +142,30 @@ def check_timestamps(body: str, transcript: str, language: str) -> str:
     return body + f"\n{heading}\n\n" + note
 
 
-def run_claude(cfg: Config, message: str, text: str, folder: Path) -> subprocess.CompletedProcess:
-    """Runs claude in its own process group, so a timeout also stops whatever it started."""
-    process = subprocess.Popen(
-        [cfg.tool("claude"), "-p", "--model", cfg.claude_model, *ISOLATION, message],
-        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        text=True, cwd=folder, start_new_session=True,
-    )
-    try:
-        stdout, stderr = process.communicate(text, timeout=cfg.claude_timeout)
-    except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGKILL)
-        process.communicate()
-        seconds = f"{cfg.claude_timeout:g}"
-        raise ActaError(tr(f"claude no respondió en {seconds} s.", f"claude did not answer within {seconds} s.")
-                        + f"\n{retry_hint()}", EXIT_MINUTES) from None
-    return subprocess.CompletedProcess(process.args, process.returncode, stdout, stderr)
-
-
-def write_minutes(cfg: Config, folder: Path) -> Path:
-    """Equivalent to: claude -p --model opus "..." < (transcript + glossary + prompt-acta.md) > acta.md"""
-    language = session.languages(folder)[1]
+def prompt_template(cfg: Config, language: str) -> Path:
+    """The `prompt` setting (or ACTA_PROMPT) when set, otherwise prompt-acta.md (prompt-acta.en.md for minutes in English)."""
+    if cfg.custom_prompt is not None:
+        if not cfg.custom_prompt.is_file():
+            raise ActaError(tr(f"ACTA_PROMPT: no existe {cfg.custom_prompt}.",
+                               f"ACTA_PROMPT: {cfg.custom_prompt} does not exist.")
+                            + f"\n{retry_hint()}", EXIT_MINUTES)
+        return cfg.custom_prompt
     prompt = cfg.prompt_template
-    template = (prompt.with_name("prompt-acta.en.md") if language == "en" else prompt).read_text(encoding="utf-8")
+    return prompt.with_name("prompt-acta.en.md") if language == "en" else prompt
+
+
+def write_minutes(cfg: Config, folder: Path, writer: Optional[MinutesWriter] = None) -> Path:
+    """transcript + glossary + prompt -> MinutesWriter (by default `claude -p`) -> acta.md"""
+    language = session.languages(folder)[1]
+    template = prompt_template(cfg, language).read_text(encoding="utf-8")
     transcript = (folder / "transcripcion.txt").read_text(encoding="utf-8")
+    writer = writer or default_writer(cfg)
     try:
-        result = run_claude(cfg, MESSAGE_EN if language == "en" else MESSAGE,
-                            compose_input(template, transcript, cfg.glossary_terms(), language), folder)
+        answer = writer.write(MESSAGE_EN if language == "en" else MESSAGE,
+                              compose_input(template, transcript, cfg.glossary_terms(), language), folder)
     except ActaError as error:
-        if error.code == EXIT_MINUTES:
-            raise
         raise ActaError(f"{error}\n{retry_hint()}", EXIT_MINUTES) from error
-    if result.returncode != 0 or not result.stdout.strip():
-        detail = result.stderr.strip()[-600:] or tr("claude no devolvió texto.", "claude returned no text.")
-        raise ActaError(
-            tr("No se pudo generar el acta con claude.", "Could not generate the minutes with claude.")
-            + f"\n{detail}\n{retry_hint()}", EXIT_MINUTES)
     minutes = folder / "acta.md"
-    body = check_timestamps(_drop_title(result.stdout).rstrip("\n") + "\n", transcript, language)
+    body = check_timestamps(_drop_title(answer).rstrip("\n") + "\n", transcript, language)
     minutes.write_text(header(session.read_meta(folder)) + body + appendix(transcript, language), encoding="utf-8")
     return minutes

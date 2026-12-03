@@ -38,9 +38,9 @@ class ToneTest(ActaTestCase):
     def test_the_tone_can_be_turned_off(self):
         self.record("Uno", ACTA_TONO="0")
         self.acta("stop", "--descartar", ACTA_TONO="0")
-        settings = self.tmp / "home" / ".config" / "acta" / "ajustes.json"
+        settings = self.tmp / "home" / ".config" / "acta" / "settings.json"
         settings.parent.mkdir(parents=True)
-        settings.write_text(json.dumps({"tono": False}))
+        settings.write_text(json.dumps({"tone": False}))
         self.record("Dos")
         self.acta("stop", "--descartar")
 
@@ -50,7 +50,7 @@ class ToneTest(ActaTestCase):
     def test_ajustes_lists_the_tone(self):
         data = json.loads(self.acta("ajustes", "--json").stdout)
 
-        self.assertEqual(data["ajustes"]["tono"], {"valor": True, "origen": "defecto", "variable": "ACTA_TONO"})
+        self.assertEqual(data["ajustes"]["tone"], {"valor": True, "origen": "defecto", "variable": "ACTA_TONO"})
 
 
 if __name__ == "__main__":

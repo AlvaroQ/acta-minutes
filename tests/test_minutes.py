@@ -212,6 +212,83 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class CustomPromptTest(ActaTestCase):
+    """ACTA_PROMPT replaces the bundled prompt-acta.md / prompt-acta.en.md."""
+
+    def test_acta_prompt_replaces_the_bundled_rules_for_spanish_and_english_minutes(self):
+        custom = self.tmp / "my-prompt.md"
+        custom.write_text("Write three bullet points.\n", encoding="utf-8")
+        for language, tag in (("es", "transcripcion"), ("en", "transcript")):
+            folder = self.record("Demo", "--idioma-acta", language)
+
+            result = self.acta("stop", ACTA_PROMPT=str(custom))
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            transcript = (folder / "transcripcion.txt").read_text()
+            stdin = (self.fake_dir / "claude.stdin").read_text()
+            self.assertEqual(stdin, f"<{tag}>\n{transcript}</{tag}>\n\nWrite three bullet points.\n")
+            self.assertTrue((folder / "acta.md").exists())
+
+    def test_a_missing_acta_prompt_file_fails_with_exit_5_and_keeps_the_transcript(self):
+        folder = self.record("Demo")
+        missing = self.tmp / "no-such-prompt.md"
+
+        result = self.acta("stop", ACTA_PROMPT=str(missing))
+
+        self.assertEqual(result.returncode, 5)
+        self.assertIn(f"ACTA_PROMPT: no existe {missing}", result.stderr)
+        self.assertIn("acta procesar", result.stderr)
+        self.assertEqual(self.calls("claude"), [])
+        self.assertTrue((folder / "transcripcion.txt").exists())
+        self.assertFalse((folder / "acta.md").exists())
+
+
+class MinutesWriterPortTest(ActaTestCase):
+    """write_minutes depends on the MinutesWriter port, not on the claude CLI."""
+
+    def test_write_minutes_sends_the_composed_input_to_the_writer_it_is_given(self):
+        import sys
+        sys.path.insert(0, str(REPO))
+        from acta import config, minutes
+
+        folder = self.record("Demo")
+        transcript = "[00:00:01] Yo: hola\n"
+        (folder / "transcripcion.txt").write_text(transcript, encoding="utf-8")
+
+        class FakeWriter:
+            def write(self, message, text, cwd):
+                self.received = (message, text, cwd)
+                return "## Resumen\n\nSaludo [00:00:01].\n"
+
+        writer = FakeWriter()
+        written = minutes.write_minutes(config.load(self.env), folder, writer=writer)
+
+        self.assertEqual(writer.received, (MESSAGE, minutes_stdin(transcript), folder))
+        self.assertIn("## Resumen\n\nSaludo [00:00:01].\n", written.read_text())
+        self.assertEqual(self.calls("claude"), [])
+
+    def test_a_writer_failure_ends_with_exit_5_and_the_retry_hint(self):
+        import sys
+        sys.path.insert(0, str(REPO))
+        from acta import config, minutes
+        from acta.config import ActaError
+
+        folder = self.record("Demo")
+        (folder / "transcripcion.txt").write_text("[00:00:01] Yo: hola\n", encoding="utf-8")
+
+        class BrokenWriter:
+            def write(self, message, text, cwd):
+                raise ActaError("model unavailable", 3)
+
+        with self.assertRaises(ActaError) as raised:
+            minutes.write_minutes(config.load(self.env), folder, writer=BrokenWriter())
+
+        self.assertEqual(raised.exception.code, 5)
+        self.assertIn("model unavailable", str(raised.exception))
+        self.assertIn("acta procesar", str(raised.exception))
+        self.assertFalse((folder / "acta.md").exists())
+
+
 class SharedHeadingsTest(unittest.TestCase):
     """The viewer (ActaBarCore) finds the appendix by the exact heading acta/minutes.py writes."""
 
