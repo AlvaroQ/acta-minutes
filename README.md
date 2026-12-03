@@ -215,7 +215,7 @@ Install, once:
 
 ```bash
 scripts/create-signing-cert.sh   # local self-signed certificate "acta local"; asks for your login password
-scripts/build-menubar.sh         # builds and signs vendor/ActaBar.app
+scripts/build-menubar.sh         # builds and signs vendor/ActaBar.app (icon drawn by tools/make-icon.swift)
 open vendor/ActaBar.app
 ```
 
