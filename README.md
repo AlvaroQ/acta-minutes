@@ -350,6 +350,11 @@ swift test --package-path tools/ActaBar   # menu bar app logic (JSON, commands, 
 scripts/f1-prueba.sh reunion.mp4 "glosario"   # compare both models on a real recording
 ```
 
+The minutes are written through a small port, `MinutesWriter` in `acta/writer.py`:
+`write_minutes` builds the input and post-processes the answer, and the adapter only turns that
+input into Markdown. `ClaudeCliWriter` (the isolated `claude -p` call) is the only adapter; another
+provider is another class with the same `write(message, text, cwd)` method.
+
 Out of scope for now: telling the external participants apart (pyannote), live transcription.
 
 ## License

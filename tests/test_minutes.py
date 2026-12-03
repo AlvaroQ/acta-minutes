@@ -212,6 +212,52 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class MinutesWriterPortTest(ActaTestCase):
+    """write_minutes depends on the MinutesWriter port, not on the claude CLI."""
+
+    def test_write_minutes_sends_the_composed_input_to_the_writer_it_is_given(self):
+        import sys
+        sys.path.insert(0, str(REPO))
+        from acta import config, minutes
+
+        folder = self.record("Demo")
+        transcript = "[00:00:01] Yo: hola\n"
+        (folder / "transcripcion.txt").write_text(transcript, encoding="utf-8")
+
+        class FakeWriter:
+            def write(self, message, text, cwd):
+                self.received = (message, text, cwd)
+                return "## Resumen\n\nSaludo [00:00:01].\n"
+
+        writer = FakeWriter()
+        written = minutes.write_minutes(config.load(self.env), folder, writer=writer)
+
+        self.assertEqual(writer.received, (MESSAGE, minutes_stdin(transcript), folder))
+        self.assertIn("## Resumen\n\nSaludo [00:00:01].\n", written.read_text())
+        self.assertEqual(self.calls("claude"), [])
+
+    def test_a_writer_failure_ends_with_exit_5_and_the_retry_hint(self):
+        import sys
+        sys.path.insert(0, str(REPO))
+        from acta import config, minutes
+        from acta.config import ActaError
+
+        folder = self.record("Demo")
+        (folder / "transcripcion.txt").write_text("[00:00:01] Yo: hola\n", encoding="utf-8")
+
+        class BrokenWriter:
+            def write(self, message, text, cwd):
+                raise ActaError("model unavailable", 3)
+
+        with self.assertRaises(ActaError) as raised:
+            minutes.write_minutes(config.load(self.env), folder, writer=BrokenWriter())
+
+        self.assertEqual(raised.exception.code, 5)
+        self.assertIn("model unavailable", str(raised.exception))
+        self.assertIn("acta procesar", str(raised.exception))
+        self.assertFalse((folder / "acta.md").exists())
+
+
 class SharedHeadingsTest(unittest.TestCase):
     """The viewer (ActaBarCore) finds the appendix by the exact heading acta/minutes.py writes."""
 
