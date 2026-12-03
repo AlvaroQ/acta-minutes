@@ -60,11 +60,33 @@ public struct SettingsListing: Decodable, Equatable {
         return nil
     }
 
+    /// The minutes prompt: acta's own when `prompt` is empty, the copy `acta ajustes --editar-prompt`
+    /// keeps next to the settings file, or the name of a file the user chose.
+    public var promptLabel: String {
+        guard let path = text("prompt"), !path.isEmpty else {
+            return L("Las de acta (prompt-acta.md)", "acta's own (prompt-acta.md)")
+        }
+        let file = URL(fileURLWithPath: path)
+        if file.deletingLastPathComponent().path == URL(fileURLWithPath: fichero).deletingLastPathComponent().path {
+            return L("Tu copia editada (\(file.lastPathComponent))", "Your edited copy (\(file.lastPathComponent))")
+        }
+        return file.lastPathComponent
+    }
+
     /// A setting fixed by an environment variable: the file value would be ignored.
     public func isLocked(_ key: String) -> Bool { ajustes[key]?.origen == "entorno" }
 
     public func lockReason(_ key: String) -> String? {
         guard isLocked(key), let variable = ajustes[key]?.variable else { return nil }
         return L("Fijado por la variable \(variable)", "Fixed by the variable \(variable)")
+    }
+}
+
+/// The small line in the corner of the settings window: the app and its version.
+public enum ActaCredit {
+    /// `version` is the app bundle's CFBundleShortVersionString (scripts/build-menubar.sh).
+    public static func line(version: String?) -> String {
+        guard let version, !version.isEmpty else { return "ActaBar" }
+        return "ActaBar \(version)"
     }
 }

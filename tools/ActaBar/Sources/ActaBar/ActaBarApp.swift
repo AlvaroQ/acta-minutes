@@ -64,7 +64,7 @@ struct MenuContent: View {
             .disabled(state.busy != nil)
     }
 
-    /// «Grabar con ▸»: the chosen source becomes the default (`acta ajustes --poner fuente=…`).
+    /// «Grabar con ▸»: the chosen source becomes the default (`acta ajustes --poner source=…`).
     @ViewBuilder private var sourceMenu: some View {
         Menu(L("Grabar con", "Record with")) {
             ForEach(state.sources?.fuentes ?? []) { item in
@@ -179,7 +179,7 @@ final class AppState: ObservableObject {
         loadSources()
     }
 
-    /// Resolves `idioma_interfaz` (sistema, es or en) from the settings file and applies it; until the
+    /// Resolves `interface_language` (sistema, es or en) from the settings file and applies it; until the
     /// file answers, the system language is used.
     func loadLanguage() {
         guard let runner else { return }
@@ -187,7 +187,7 @@ final class AppState: ObservableObject {
             let result = try? runner.run(.settings)
             await MainActor.run {
                 guard let result, let listing = try? SettingsListing.decode(Data(result.stdout.utf8)) else { return }
-                InterfaceLanguage.current = .resolve(setting: listing.text("idioma_interfaz"))
+                InterfaceLanguage.current = .resolve(setting: listing.text("interface_language"))
                 self.language = InterfaceLanguage.current
             }
         }
@@ -274,7 +274,7 @@ final class AppState: ObservableObject {
         let chosen = source ?? sources?.predeterminada
         guard let (subject, soloLocal) = askSubject(source: chosen) else { return }
         if rememberAsDefault, let source, source != sources?.predeterminada, let runner {
-            let saved = try? runner.run(.setSetting(key: "fuente", value: source))
+            let saved = try? runner.run(.setSetting(key: "source", value: source))
             if saved?.exitCode != 0 {
                 lastError = L("No se pudo guardar la fuente: \(saved?.stderr ?? "")",
                               "Could not save the source: \(saved?.stderr ?? "")")

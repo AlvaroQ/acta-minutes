@@ -42,12 +42,14 @@ Variables de entorno:
   ACTA_NOTIFICAR=0   sin notificaciones del vigilante de niveles
   ACTA_CLAUDE_MODEL  modelo de Claude para el acta (por defecto opus)
   ACTA_CLAUDE_TIMEOUT  segundos máximos de espera a claude (por defecto 900)
+  ACTA_PROMPT        fichero con tus instrucciones para el acta, en lugar de
+                     prompt-acta.md (sirve para cualquier idioma; ajuste prompt)
   ACTA_TONO=0        sin el tono al empezar y al terminar una grabación
   ACTA_IDIOMA_HABLADO  idioma hablado (whisper -l): es, en o auto (por defecto es; --hablado manda)
   ACTA_IDIOMA_ACTA     idioma del acta: es o en (por defecto es; --idioma-acta manda)
   ACTA_INTERFAZ        idioma de la interfaz: sistema, es o en (por defecto sistema)
 
-Ajustes guardados: ~/.config/acta/ajustes.json (acta ajustes los muestra y
+Ajustes guardados: ~/.config/acta/settings.json (acta ajustes los muestra y
 acta ajustes --poner clave=valor los cambia). Una variable de entorno manda
 sobre el fichero.
 """
@@ -70,12 +72,14 @@ Environment variables:
   ACTA_NOTIFICAR=0   no notifications from the level watcher
   ACTA_CLAUDE_MODEL  Claude model for the acta (default opus)
   ACTA_CLAUDE_TIMEOUT  maximum seconds to wait for claude (default 900)
+  ACTA_PROMPT        file with your own instructions for the acta, instead of
+                     prompt-acta.md (used for every language; setting prompt)
   ACTA_TONO=0        no tone when a recording starts and stops
   ACTA_IDIOMA_HABLADO  spoken language (whisper -l): es, en or auto (default es; --hablado wins)
   ACTA_IDIOMA_ACTA     language of the acta: es or en (default es; --idioma-acta wins)
   ACTA_INTERFAZ        interface language: sistema, es or en (default sistema)
 
-Saved settings: ~/.config/acta/ajustes.json (acta ajustes shows them and
+Saved settings: ~/.config/acta/settings.json (acta ajustes shows them and
 acta ajustes --poner key=value changes them). An environment variable wins
 over the file.
 """
@@ -166,7 +170,7 @@ def _with_source(cfg: Config, args: argparse.Namespace) -> Config:
     if not getattr(args, "fuente", None):
         return cfg
     try:
-        source = settings.BY_KEY["fuente"].parse(args.fuente)
+        source = settings.BY_KEY["source"].parse(args.fuente)
     except ValueError as error:
         raise ActaError(tr(f"La fuente '{args.fuente}' {error}.", f"The source '{args.fuente}' {error}.")) from None
     return dataclasses.replace(cfg, tap_mode=source)
@@ -175,8 +179,8 @@ def _with_source(cfg: Config, args: argparse.Namespace) -> Config:
 def _with_languages(cfg: Config, args: argparse.Namespace) -> Config:
     """`--hablado` and `--idioma-acta` win over ACTA_IDIOMA_HABLADO / ACTA_IDIOMA_ACTA and the file."""
     changes = {}
-    for flag, key, field in (("hablado", "idioma_hablado", "spoken_language"),
-                             ("idioma_acta", "idioma_acta", "acta_language")):
+    for flag, key, field in (("hablado", "spoken_language", "spoken_language"),
+                             ("idioma_acta", "minutes_language", "acta_language")):
         value = getattr(args, flag, None)
         if not value:
             continue
@@ -541,6 +545,13 @@ def cmd_fuentes(cfg: Config, args: argparse.Namespace) -> int:
 
 def cmd_ajustes(cfg: Config, args: argparse.Namespace) -> int:
     env = os.environ
+    if args.editar_prompt:
+        print(settings.edit_prompt(env, cfg.settings.values["prompt"], cfg.acta_language))
+        return 0
+    if args.restablecer_prompt:
+        settings.reset_prompt(env)
+        print(tr("Restablecido: el acta usa de nuevo prompt-acta.md.", "Reset: the minutes use prompt-acta.md again."))
+        return 0
     if args.poner:
         key, value = settings.put(env, args.poner)
         print(tr(f"Guardado {key} = {_setting_text(value)} en {settings.path(env)}",
@@ -572,7 +583,8 @@ def cmd_ajustes(cfg: Config, args: argparse.Namespace) -> int:
             label = settings.origin_label(row["origen"])
             if row["origen"] == settings.ORIGIN_ENV:
                 label += f" {row['variable']}"
-            print(f"  {key:<21} {_setting_text(row['valor'])} ({label})")
+            text = _setting_text(row["valor"]) or "prompt-acta.md"  # only `prompt` can be empty
+            print(f"  {key:<21} {text} ({label})")
     if effective.error:
         print(effective.error, file=sys.stderr)
         return 1
@@ -727,8 +739,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ajustes.add_argument("--json", action="store_true", help=json_app)
     ajustes.add_argument("--poner", metavar=tr("CLAVE=VALOR", "KEY=VALUE"),
-                         help=tr("guarda un ajuste en ~/.config/acta/ajustes.json",
-                                 "saves a setting in ~/.config/acta/ajustes.json"))
+                         help=tr("guarda un ajuste en ~/.config/acta/settings.json",
+                                 "saves a setting in ~/.config/acta/settings.json"))
+    ajustes.add_argument("--editar-prompt", action="store_true",
+                         help=tr("muestra la ruta del prompt para editarlo; la primera vez copia el de acta "
+                                 "(según el idioma del acta) a ~/.config/acta y lo selecciona",
+                                 "prints the path of the prompt to edit; the first time it copies acta's own "
+                                 "(for the language of the minutes) to ~/.config/acta and selects it"))
+    ajustes.add_argument("--restablecer-prompt", action="store_true",
+                         help=tr("vuelve al prompt de acta y borra la copia editada (no borra un fichero elegido)",
+                                 "goes back to acta's own prompt and deletes the edited copy (never a chosen file)"))
     ajustes.set_defaults(handler=cmd_ajustes)
 
     fuentes = commands.add_parser("fuentes", help=tr("lista las fuentes de captura y la predeterminada",

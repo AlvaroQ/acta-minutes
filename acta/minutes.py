@@ -142,11 +142,22 @@ def check_timestamps(body: str, transcript: str, language: str) -> str:
     return body + f"\n{heading}\n\n" + note
 
 
+def prompt_template(cfg: Config, language: str) -> Path:
+    """The `prompt` setting (or ACTA_PROMPT) when set, otherwise prompt-acta.md (prompt-acta.en.md for minutes in English)."""
+    if cfg.custom_prompt is not None:
+        if not cfg.custom_prompt.is_file():
+            raise ActaError(tr(f"ACTA_PROMPT: no existe {cfg.custom_prompt}.",
+                               f"ACTA_PROMPT: {cfg.custom_prompt} does not exist.")
+                            + f"\n{retry_hint()}", EXIT_MINUTES)
+        return cfg.custom_prompt
+    prompt = cfg.prompt_template
+    return prompt.with_name("prompt-acta.en.md") if language == "en" else prompt
+
+
 def write_minutes(cfg: Config, folder: Path, writer: Optional[MinutesWriter] = None) -> Path:
     """transcript + glossary + prompt -> MinutesWriter (by default `claude -p`) -> acta.md"""
     language = session.languages(folder)[1]
-    prompt = cfg.prompt_template
-    template = (prompt.with_name("prompt-acta.en.md") if language == "en" else prompt).read_text(encoding="utf-8")
+    template = prompt_template(cfg, language).read_text(encoding="utf-8")
     transcript = (folder / "transcripcion.txt").read_text(encoding="utf-8")
     writer = writer or default_writer(cfg)
     try:

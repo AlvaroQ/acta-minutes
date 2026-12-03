@@ -65,10 +65,10 @@ final class LocalizationTests: XCTestCase {
 
     func testTheLockReasonIsTranslated() throws {
         let listing = try SettingsListing.decode(Data("""
-        {"fichero": "/x", "error": null, "ajustes": {"tono": {"valor": true, "origen": "entorno", "variable": "ACTA_TONO"}}}
+        {"fichero": "/x", "error": null, "ajustes": {"tone": {"valor": true, "origen": "entorno", "variable": "ACTA_TONO"}}}
         """.utf8))
         InterfaceLanguage.current = .en
-        XCTAssertEqual(listing.lockReason("tono"), "Fixed by the variable ACTA_TONO")
+        XCTAssertEqual(listing.lockReason("tone"), "Fixed by the variable ACTA_TONO")
     }
 
     func testSpanishTextsAreUnchanged() {
@@ -111,8 +111,8 @@ final class RunnerLanguageTests: XCTestCase {
         let runner = ActaRunner(repo: dir)
         InterfaceLanguage.current = .en
         XCTAssertEqual(try runner.run(.settings).stdout, "lang:unset\n")
-        XCTAssertEqual(try runner.run(.setSetting(key: "idioma_interfaz", value: "en")).stdout, "lang:unset\n")
-        XCTAssertEqual(ActaCommand.setSetting(key: "idioma_interfaz", value: "sistema").arguments,
-                       ["ajustes", "--poner", "idioma_interfaz=sistema"])
+        XCTAssertEqual(try runner.run(.setSetting(key: "interface_language", value: "en")).stdout, "lang:unset\n")
+        XCTAssertEqual(ActaCommand.setSetting(key: "interface_language", value: "sistema").arguments,
+                       ["ajustes", "--poner", "interface_language=sistema"])
     }
 }

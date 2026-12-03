@@ -115,9 +115,9 @@ class SourceStartTest(ActaTestCase):
         self.assertEqual(self.calls("acta-mic"), [])
 
     def test_settings_file_and_acta_fuente_choose_the_source(self):
-        settings = self.tmp / "home" / ".config" / "acta" / "ajustes.json"
+        settings = self.tmp / "home" / ".config" / "acta" / "settings.json"
         settings.parent.mkdir(parents=True)
-        settings.write_text(json.dumps({"fuente": "microfono"}))
+        settings.write_text(json.dumps({"source": "microfono"}))
         env = {key: value for key, value in self.env.items() if key != "ACTA_TAP"}
         self.env = env
 

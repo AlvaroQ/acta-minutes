@@ -13,7 +13,7 @@ NO_RECORDING_EN = "There is no recording in progress."
 class InterfaceLanguageTest(ActaTestCase):
     def setUp(self):
         super().setUp()
-        self.settings = self.tmp / "home" / ".config" / "acta" / "ajustes.json"
+        self.settings = self.tmp / "home" / ".config" / "acta" / "settings.json"
 
     def unpinned(self):
         """The environment of a user who chose nothing: no ACTA_INTERFAZ, no locale variables."""
@@ -26,7 +26,7 @@ class InterfaceLanguageTest(ActaTestCase):
     def row(self, **env: str) -> dict:
         result = self.acta("ajustes", "--json", **env)
         self.assertEqual(result.returncode, 0, result.stderr)
-        return json.loads(result.stdout)["ajustes"]["idioma_interfaz"]
+        return json.loads(result.stdout)["ajustes"]["interface_language"]
 
     # (1) default / file / env precedence and the `sistema` resolution
 
@@ -55,25 +55,25 @@ class InterfaceLanguageTest(ActaTestCase):
 
     def test_the_file_value_wins_over_the_system_language(self):
         self.unpinned()
-        self.write_settings({"idioma_interfaz": "en"})
+        self.write_settings({"interface_language": "en"})
 
         self.assertEqual(self.row(), {"valor": "en", "origen": "fichero", "variable": "ACTA_INTERFAZ"})
         self.assertEqual(self.acta("status", LANG="es_ES.UTF-8").stdout.strip(), NO_RECORDING_EN)
 
     def test_the_environment_wins_over_the_file(self):
-        self.write_settings({"idioma_interfaz": "en"})
+        self.write_settings({"interface_language": "en"})
 
         self.assertEqual(self.acta("status", ACTA_INTERFAZ="es").stdout.strip(), NO_RECORDING_ES)
         self.assertEqual(self.row(ACTA_INTERFAZ="es")["origen"], "entorno")
 
     def test_poner_saves_the_setting_and_rejects_other_values(self):
-        saved = self.acta("ajustes", "--poner", "idioma_interfaz=en")
+        saved = self.acta("ajustes", "--poner", "interface_language=en")
         self.assertEqual(saved.returncode, 0, saved.stderr)
-        self.assertEqual(json.loads(self.settings.read_text())["idioma_interfaz"], "en")
+        self.assertEqual(json.loads(self.settings.read_text())["interface_language"], "en")
 
-        refused = self.acta("ajustes", "--poner", "idioma_interfaz=fr")
+        refused = self.acta("ajustes", "--poner", "interface_language=fr")
         self.assertEqual(refused.returncode, 1)
-        self.assertEqual(refused.stderr.strip(), "'idioma_interfaz' debe ser sistema, es o en.")
+        self.assertEqual(refused.stderr.strip(), "'interface_language' debe ser sistema, es o en.")
 
     def test_an_invalid_environment_value_warns_and_falls_back_to_sistema(self):
         result = self.acta("status", ACTA_INTERFAZ="fr", LANG="en_US.UTF-8")
@@ -84,12 +84,12 @@ class InterfaceLanguageTest(ActaTestCase):
 
     def test_an_invalid_file_value_warns_and_falls_back_to_sistema(self):
         self.unpinned()
-        self.write_settings({"idioma_interfaz": "fr"})
+        self.write_settings({"interface_language": "fr"})
 
         result = self.acta("status")
 
         self.assertEqual(result.stdout.strip(), NO_RECORDING_ES)
-        self.assertIn("'idioma_interfaz' debe ser sistema, es o en", result.stderr)
+        self.assertIn("'interface_language' debe ser sistema, es o en", result.stderr)
 
     # (2) English for a representative set of commands
 
@@ -147,12 +147,12 @@ class InterfaceLanguageTest(ActaTestCase):
         result = self.acta("ajustes", ACTA_INTERFAZ="en", ACTA_TONO="0")
 
         self.assertIn("Settings (", result.stdout)
-        self.assertIn("idioma_interfaz       en (variable ACTA_INTERFAZ)", result.stdout)
-        self.assertIn("tono                  no (variable ACTA_TONO)", result.stdout)
-        self.assertIn("microfono             default (default)", result.stdout)
+        self.assertIn("interface_language    en (variable ACTA_INTERFAZ)", result.stdout)
+        self.assertIn("tone                  no (variable ACTA_TONO)", result.stdout)
+        self.assertIn("microphone            default (default)", result.stdout)
 
-        saved = self.acta("ajustes", "--poner", "tono=si", ACTA_INTERFAZ="en")
-        self.assertIn("Saved tono = yes in ", saved.stdout)
+        saved = self.acta("ajustes", "--poner", "tone=si", ACTA_INTERFAZ="en")
+        self.assertIn("Saved tone = yes in ", saved.stdout)
 
     def test_pendientes_and_sesiones_in_english(self):
         self.assertEqual(self.acta("pendientes", ACTA_INTERFAZ="en").stdout.strip(), "There are no sessions to finish.")
@@ -192,7 +192,7 @@ class InterfaceLanguageTest(ActaTestCase):
         self.assertEqual(refused.returncode, 1)
         ajustes = self.acta("ajustes").stdout
         self.assertTrue(ajustes.startswith("Ajustes ("))
-        self.assertIn("  tono                  sí (por defecto)\n", ajustes)
+        self.assertIn("  tone                  sí (por defecto)\n", ajustes)
 
 
 if __name__ == "__main__":

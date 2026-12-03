@@ -1,8 +1,8 @@
 """Interface language: every user-facing text sits next to its code as tr("texto", "text").
 
-The language comes from the `idioma_interfaz` setting (sistema | es | en); `sistema` follows the
+The language comes from the `interface_language` setting (sistema | es | en); `sistema` follows the
 system locale (English when LC_ALL, else LC_MESSAGES, else LANG starts with "en", otherwise
-Spanish). The acta itself is written in `idioma_acta`, which this module never touches.
+Spanish). The acta itself is written in `minutes_language`, which this module never touches.
 Until `configure` runs, texts are Spanish, so library callers and tests see the original output.
 """
 from __future__ import annotations
@@ -28,7 +28,7 @@ def resolve(env: Mapping[str, str]) -> str:
     """es or en for this environment: ACTA_INTERFAZ > settings file > sistema."""
     from . import settings  # settings imports tr from this module
 
-    raw = settings.resolve(env).values["idioma_interfaz"]
+    raw = settings.resolve(env).values["interface_language"]
     value = raw.strip().lower() if isinstance(raw, str) else SYSTEM
     return value if value in ("es", "en") else system_language(env)
 

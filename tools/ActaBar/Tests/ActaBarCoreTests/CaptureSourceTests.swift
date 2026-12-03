@@ -19,8 +19,8 @@ final class CaptureSourceTests: XCTestCase {
 
     func testSourceAndSettingsCommands() {
         XCTAssertEqual(ActaCommand.fuentes.arguments, ["fuentes", "--json"])
-        XCTAssertEqual(ActaCommand.setSetting(key: "fuente", value: "navegador").arguments,
-                       ["ajustes", "--poner", "fuente=navegador"])
+        XCTAssertEqual(ActaCommand.setSetting(key: "source", value: "navegador").arguments,
+                       ["ajustes", "--poner", "source=navegador"])
     }
 
     func testSourceListDecodesTheCLIOutput() throws {
