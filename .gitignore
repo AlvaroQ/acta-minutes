@@ -4,3 +4,12 @@ __pycache__/
 .DS_Store
 .codegraph/
 .build/
+
+# Personal agent and editor settings: never part of the public repo
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+.engram/
+.env
+.env.*
+*.local.json
